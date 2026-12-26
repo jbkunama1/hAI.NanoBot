@@ -51,13 +51,13 @@ RUN for channel in $(printf '%s' "$NANOBOT_CHANNELS" | tr ',' ' '); do \
         python -m scripts.install_channel_dependencies "$channel"; \
     done
 
-COPY --from=src /src/render-config.json ./
+COPY --from=src /src/deploy/render-config.json ./
 
 RUN useradd -m -u 1000 -s /bin/bash nanobot && \
     mkdir -p /home/nanobot/.nanobot && \
     chown -R nanobot:nanobot /home/nanobot /app/.venv
 
-COPY --from=src /src/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --from=src /src/deploy/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY hai-entrypoint.sh hai-config.py /usr/local/bin/
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh /usr/local/bin/hai-entrypoint.sh && \
     chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/hai-entrypoint.sh
