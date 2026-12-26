@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Schreibt ~/.nanobot/config.json aus Umgebungsvariablen.
+"""Schreibt ~/.nanobot/config.json ausschliesslich aus Umgebungsvariablen.
 
+Reihenfolge: Basis aus ENV -> MCP_SERVERS_JSON -> NANOBOT_CONFIG_JSON (gewinnt).
 Secrets landen als ${VAR}-Platzhalter in der Datei, nicht im Klartext.
 Nanobot loest die Platzhalter beim Start aus der Container-Umgebung auf.
 """
@@ -30,8 +31,50 @@ def put(root, path, value):
     cur[path[-1]] = value
 
 
+def deep_merge(dst, src):
+    for key, val in src.items():
+        if isinstance(val, dict) and isinstance(dst.get(key), dict):
+            deep_merge(dst[key], val)
+        else:
+            dst[key] = val
+
+
+def load_json(name):
+    raw = env(name)
+    if not raw or raw in ('{}', '[]'):
+        return None
+    try:
+        return json.loads(raw)
+    except Exception as exc:
+        print('hai-config: ' + name + ' ist kein gueltiges JSON, ignoriert:', exc, file=sys.stderr)
+        return None
+
+
+def convert_mcp(data):
+    """Akzeptiert das Nanobot-Objekt oder das OpenClaw-Array."""
+    if isinstance(data, dict):
+        return data
+    out = {}
+    for item in data if isinstance(data, list) else []:
+        if not isinstance(item, dict) or item.get('enabled') is False or not item.get('name'):
+            continue
+        if item.get('command'):
+            srv = {'command': item['command']}
+            for key in ('args', 'env'):
+                if key in item:
+                    srv[key] = item[key]
+        else:
+            srv = {'url': item.get('url', '')}
+            if item.get('headers'):
+                srv['headers'] = item['headers']
+            if item.get('transport') == 'sse':
+                srv['type'] = 'sse'
+        out[item['name']] = srv
+    return out
+
+
 cfg = {}
-if CFG.exists():
+if not flag('NANOBOT_CONFIG_RESET', True) and CFG.exists():
     try:
         cfg = json.loads(CFG.read_text())
     except Exception as exc:
@@ -71,16 +114,18 @@ elif isinstance(cfg.get('channels', {}).get('telegram'), dict):
     cfg['channels']['telegram']['enabled'] = False
 
 put(cfg, ['tools', 'restrictToWorkspace'], flag('NANOBOT_RESTRICT_WORKSPACE', True))
+if env('NANOBOT_EXEC_ENABLE'):
+    put(cfg, ['tools', 'exec', 'enable'], flag('NANOBOT_EXEC_ENABLE'))
 
-raw = env('MCP_SERVERS_JSON')
-if raw and raw not in ('{}', '[]'):
-    try:
-        servers = json.loads(raw)
-        if not isinstance(servers, dict):
-            raise ValueError('MCP_SERVERS_JSON muss ein JSON-Objekt sein')
-        put(cfg, ['tools', 'mcpServers'], servers)
-    except Exception as exc:
-        print('hai-config: MCP_SERVERS_JSON ignoriert:', exc, file=sys.stderr)
+mcp = load_json('MCP_SERVERS_JSON')
+if mcp:
+    put(cfg, ['tools', 'mcpServers'], convert_mcp(mcp))
+
+extra = load_json('NANOBOT_CONFIG_JSON')
+if isinstance(extra, dict):
+    deep_merge(cfg, extra)
+elif extra is not None:
+    print('hai-config: NANOBOT_CONFIG_JSON muss ein JSON-Objekt sein, ignoriert', file=sys.stderr)
 
 CFG.parent.mkdir(parents=True, exist_ok=True)
 CFG.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + '\n')

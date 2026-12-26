@@ -12,18 +12,20 @@
 [![Build & Push](https://github.com/jbkunama1/hAI.NanoBot/actions/workflows/build.yml/badge.svg)](https://github.com/jbkunama1/hAI.NanoBot/actions/workflows/build.yml)
 
 > **Schlanker Agent im Claw-Stil: ein Container, CLI, Telegram und MCP.**  
-> Self-hosted · Docker · Portainer · BYOK · MCP
+> Self-hosted · Docker · Portainer · BYOK · MCP · 100 % per `.env` steuerbar
 
 ---
 
 ## ✨ Features
 
 - 🤖 **Nanobot** (HKUDS) als dauerhaft laufender Agent, ein einziger Container
+- 🧾 **Alles per `.env`**: Die `config.json` wird beim Start aus den Variablen erzeugt
 - 💻 **CLI-Chat** per `docker exec`, ohne Web-Frontend
 - 📱 **Telegram** als Kanal, nur für erlaubte IDs
-- 🧰 **MCP-Tools** über `MCP_SERVERS_JSON` (z. B. hAI.MCP)
+- 🧰 **MCP-Tools** über `MCP_SERVERS_JSON`, im selben Array-Format wie bei OpenClaw
 - 🔑 **BYOK**: jeder OpenAI-kompatible Anbieter (OpenAI, OpenRouter, Ollama …)
 - 🔐 **Secrets als Platzhalter**: `config.json` enthält nur `${VAR}`, keine Klartext-Keys
+- 🎛️ **`NANOBOT_CONFIG_JSON`** für jede Einstellung, die keine eigene Variable hat
 - 🌐 **Netz** `highfishNetwork`, persistentes Volume `nanobot-data`
 - 🐳 **GHCR-Image** per GitHub Actions, wöchentlicher Rebuild gegen Upstream
 - 🪟 WebUI optional (`NANOBOT_WEBUI=true`), standardmäßig aus
@@ -34,7 +36,9 @@
 
 ```mermaid
 flowchart LR
-    U["👤 Du"] -->|"docker exec / CLI"| N["🤖 Nanobot Gateway"]
+    E["🧾 .env / Portainer"] -->|"Start"| C["⚙️ hai-config.py"]
+    C -->|"config.json"| N["🤖 Nanobot Gateway"]
+    U["👤 Du"] -->|"docker exec / CLI"| N
     U -->|"Telegram"| N
     N -->|"Chat Completions"| L["🧠 LLM-Anbieter (BYOK)"]
     N -->|"Tool-Calls"| M["🧰 MCP-Server (z. B. hAI.MCP)"]
@@ -54,10 +58,29 @@ flowchart LR
    ```
 
 4. Branch `main`, Compose-Datei `docker-compose.yml`
-5. **Environment variables** setzen (mindestens `LLM_BASE_URL`, `LLM_API_KEY`, `NANOBOT_MODEL`)
+5. **Environment variables** setzen (mindestens `LLM_BASE_URL`, `LLM_API_KEY`, `NANOBOT_MODEL`), Vorlage: [`.env.example`](.env.example)
 6. **Deploy the stack**
 
 > 💡 Das GHCR-Paket ist nach dem ersten Build standardmäßig privat. Stelle es unter *Package settings* auf **public** oder hinterlege GHCR-Zugangsdaten in Portainer.
+
+---
+
+## 🧾 Alles über `.env`
+
+Beim Start schreibt `hai-config.py` die `config.json` in dieser Reihenfolge:
+
+1. **Basis** aus den benannten Variablen (LLM, Agent, Telegram, WebUI)
+2. **MCP** aus `MCP_SERVERS_JSON` (Array wie bei OpenClaw oder natives Nanobot-Objekt)
+3. **`NANOBOT_CONFIG_JSON`** wird zuletzt eingemergt und gewinnt
+
+```text
+# Beispiel: Websuche per Zusatz-JSON einschalten
+NANOBOT_CONFIG_JSON={"tools":{"web":{"enable":true}}}
+```
+
+Mit `NANOBOT_CONFIG_RESET=true` (Standard) entsteht die Datei bei jedem Start neu, die `.env` ist die einzige Quelle. Änderungen in der WebUI oder durch Nanobot selbst (z. B. OAuth-Anmeldungen) bleiben dann nicht erhalten. Mit `false` bleibt die vorhandene Datei bestehen, und die Variablen überschreiben nur ihre eigenen Werte.
+
+Platzhalter wie `${MEIN_KEY}` in `NANOBOT_CONFIG_JSON` oder in MCP-Headern funktionieren nur, wenn die Variable im `environment`-Block der `docker-compose.yml` steht. `HAI_MCP_TOKEN` ist dort bereits eingetragen.
 
 ---
 
@@ -115,13 +138,16 @@ nb agent -m "Hallo!"
 | `NANOBOT_PROVIDER` | `custom` | Provider-Schlüssel in der Nanobot-Config |
 | `AGENT_MAX_STEPS` | `10` | Maximale Tool-Runden pro Anfrage |
 | `NANOBOT_RESTRICT_WORKSPACE` | `true` | Dateizugriff auf den Workspace beschränken |
+| `NANOBOT_EXEC_ENABLE` | leer | Shell-Tool an/aus, leer = Nanobot-Standard |
 | `TELEGRAM_BOT_TOKEN` | leer | Token von @BotFather |
 | `TELEGRAM_ALLOWED_USERS` | leer | Erlaubte IDs, kommagetrennt |
 | `NANOBOT_WEBUI` | `false` | WebUI aktivieren |
 | `NANOBOT_WEB_TOKEN` | leer | Passwort der WebUI (Pflicht bei `NANOBOT_WEBUI=true`) |
 | `WEBUI_PORT` | `8765` | Lokaler Host-Port der WebUI |
-| `MCP_SERVERS_JSON` | `{}` | MCP-Server als JSON-Objekt |
+| `MCP_SERVERS_JSON` | `[]` | MCP-Server als Array oder Objekt |
 | `HAI_MCP_TOKEN` | leer | Token für `${HAI_MCP_TOKEN}` in Headern |
+| `NANOBOT_CONFIG_JSON` | leer | Beliebige Einstellung als JSON-Objekt |
+| `NANOBOT_CONFIG_RESET` | `true` | `config.json` bei jedem Start neu erzeugen |
 | `TZ` | `Europe/Berlin` | Zeitzone |
 
 ---
@@ -131,10 +157,14 @@ nb agent -m "Hallo!"
 Echte URLs und Tokens gehören **nur** in die Portainer-Environment, nie ins Repository.
 
 ```text
+# Array-Format wie bei OpenClaw
+MCP_SERVERS_JSON=[{"name":"hai","transport":"http","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer ${HAI_MCP_TOKEN}"}}]
+
+# Natives Nanobot-Format
 MCP_SERVERS_JSON={"hai":{"url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer ${HAI_MCP_TOKEN}"}}}
 ```
 
-Stdio-Server funktionieren im selben Format (`command`, `args`, `env`).
+Im Array-Format werden `name`, `url`, `headers`, `command`, `args`, `env` und `enabled` übernommen. `transport: sse` wird als `type: sse` gesetzt. Die OpenClaw-Allowlist `MCP_TOOL_ALLOW` und die Telegram-Freigabe-Buttons gibt es in Nanobot nicht als Variablen.
 
 ---
 
@@ -164,6 +194,7 @@ docker exec -it -u nanobot nanobot nanobot status
 | Telegram antwortet nicht | Token, `TELEGRAM_ALLOWED_USERS`, dann `nb channels status` |
 | Telegram-Konflikt (409) | Es pollt nur eine Instanz pro Bot-Token |
 | WebUI startet nicht | `NANOBOT_WEB_TOKEN` setzen, Logs lesen |
+| MCP-Server fehlt | Logs nach `hai-config:` durchsuchen, JSON prüfen |
 | Permission denied im Volume | CLI immer mit `-u nanobot` aufrufen |
 
 ---

@@ -12,18 +12,28 @@ services:
     volumes:
       - nanobot-data:/home/nanobot/.nanobot
     environment:
-      LLM_BASE_URL: ${LLM_BASE_URL}
+      # LLM (BYOK)
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:?LLM_API_KEY setzen}
       NANOBOT_MODEL: ${NANOBOT_MODEL:?NANOBOT_MODEL setzen}
       NANOBOT_PROVIDER: ${NANOBOT_PROVIDER:-custom}
+      # Agent
       AGENT_MAX_STEPS: ${AGENT_MAX_STEPS:-10}
       NANOBOT_RESTRICT_WORKSPACE: ${NANOBOT_RESTRICT_WORKSPACE:-true}
-      NANOBOT_WEBUI: ${NANOBOT_WEBUI:-false}
-      NANOBOT_WEB_TOKEN: ${NANOBOT_WEB_TOKEN:-}
+      NANOBOT_EXEC_ENABLE: ${NANOBOT_EXEC_ENABLE:-}
+      # Telegram
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_ALLOWED_USERS: ${TELEGRAM_ALLOWED_USERS:-}
-      MCP_SERVERS_JSON: ${MCP_SERVERS_JSON:-{}}
+      # WebUI
+      NANOBOT_WEBUI: ${NANOBOT_WEBUI:-false}
+      NANOBOT_WEB_TOKEN: ${NANOBOT_WEB_TOKEN:-}
+      # MCP
+      MCP_SERVERS_JSON: ${MCP_SERVERS_JSON:-[]}
       HAI_MCP_TOKEN: ${HAI_MCP_TOKEN:-}
+      # Beliebige Nanobot-Einstellung (JSON-Objekt, wird zuletzt eingemergt)
+      NANOBOT_CONFIG_JSON: ${NANOBOT_CONFIG_JSON:-}
+      # true = config.json wird bei jedem Start neu aus ENV erzeugt
+      NANOBOT_CONFIG_RESET: ${NANOBOT_CONFIG_RESET:-true}
       TZ: ${TZ:-Europe/Berlin}
     cap_drop:
       - ALL
