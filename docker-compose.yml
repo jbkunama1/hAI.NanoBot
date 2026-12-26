@@ -1,0 +1,59 @@
+services:
+  nanobot:
+    image: ghcr.io/jbkunama1/hai.nanobot:latest
+    container_name: nanobot
+    restart: unless-stopped
+    command: ["gateway"]
+    networks:
+      - highfishNetwork
+    ports:
+      # WebUI nur lokal; per SSH-Tunnel erreichbar. Nur aktiv bei NANOBOT_WEBUI=true
+      - "127.0.0.1:${WEBUI_PORT:-8765}:8765"
+    volumes:
+      - nanobot-data:/home/nanobot/.nanobot
+    environment:
+      LLM_BASE_URL: ${LLM_BASE_URL}
+      LLM_API_KEY: ${LLM_API_KEY:?LLM_API_KEY setzen}
+      NANOBOT_MODEL: ${NANOBOT_MODEL:?NANOBOT_MODEL setzen}
+      NANOBOT_PROVIDER: ${NANOBOT_PROVIDER:-custom}
+      AGENT_MAX_STEPS: ${AGENT_MAX_STEPS:-10}
+      NANOBOT_RESTRICT_WORKSPACE: ${NANOBOT_RESTRICT_WORKSPACE:-true}
+      NANOBOT_WEBUI: ${NANOBOT_WEBUI:-false}
+      NANOBOT_WEB_TOKEN: ${NANOBOT_WEB_TOKEN:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_USERS: ${TELEGRAM_ALLOWED_USERS:-}
+      MCP_SERVERS_JSON: ${MCP_SERVERS_JSON:-{}}
+      HAI_MCP_TOKEN: ${HAI_MCP_TOKEN:-}
+      TZ: ${TZ:-Europe/Berlin}
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:18790/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  highfishNetwork:
+    external: true
+
+volumes:
+  nanobot-data:
+    name: nanobot-data
