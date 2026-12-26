@@ -4,13 +4,19 @@
 Reihenfolge: Basis aus ENV -> MCP_SERVERS_JSON -> NANOBOT_CONFIG_JSON (gewinnt).
 Secrets landen als ${VAR}-Platzhalter in der Datei, nicht im Klartext.
 Nanobot loest die Platzhalter beim Start aus der Container-Umgebung auf.
+
+Hinweis: Portainer und docker compose ersetzen ${VAR} in Variablenwerten schon
+vor dem Containerstart (oft durch einen leeren Wert). Deshalb gilt auch die
+Schreibweise {{VAR}}, die hier zu ${VAR} umgesetzt wird.
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 CFG = Path(os.environ.get('NANOBOT_HOME', '/home/nanobot/.nanobot')) / 'config.json'
+BRACES = re.compile(r'\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}')
 
 
 def env(key, default=''):
@@ -39,12 +45,22 @@ def deep_merge(dst, src):
             dst[key] = val
 
 
+def expand_braces(obj):
+    if isinstance(obj, str):
+        return BRACES.sub(lambda m: '${' + m.group(1) + '}', obj)
+    if isinstance(obj, list):
+        return [expand_braces(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: expand_braces(v) for k, v in obj.items()}
+    return obj
+
+
 def load_json(name):
     raw = env(name)
     if not raw or raw in ('{}', '[]'):
         return None
     try:
-        return json.loads(raw)
+        return expand_braces(json.loads(raw))
     except Exception as exc:
         print('hai-config: ' + name + ' ist kein gueltiges JSON, ignoriert:', exc, file=sys.stderr)
         return None
@@ -71,6 +87,20 @@ def convert_mcp(data):
                 srv['type'] = 'sse'
         out[item['name']] = srv
     return out
+
+
+def heal_bearer(servers):
+    """Leerer Bearer-Header (Platzhalter wurde vorab geleert) -> HAI_MCP_TOKEN."""
+    if not env('HAI_MCP_TOKEN'):
+        return
+    for name, srv in servers.items():
+        headers = srv.get('headers') if isinstance(srv, dict) else None
+        if not isinstance(headers, dict):
+            continue
+        for key, val in headers.items():
+            if isinstance(val, str) and val.strip().lower() == 'bearer':
+                headers[key] = 'Bearer ${HAI_MCP_TOKEN}'
+                print('hai-config: leerer Bearer-Header bei MCP-Server ' + name + ' mit HAI_MCP_TOKEN gefuellt', file=sys.stderr)
 
 
 cfg = {}
@@ -119,7 +149,9 @@ if env('NANOBOT_EXEC_ENABLE'):
 
 mcp = load_json('MCP_SERVERS_JSON')
 if mcp:
-    put(cfg, ['tools', 'mcpServers'], convert_mcp(mcp))
+    servers = convert_mcp(mcp)
+    heal_bearer(servers)
+    put(cfg, ['tools', 'mcpServers'], servers)
 
 extra = load_json('NANOBOT_CONFIG_JSON')
 if isinstance(extra, dict):
