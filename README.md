@@ -241,3 +241,22 @@ Test im Container: `docker exec -it nanobot gh auth status`
 Die `summarize`-CLI (für den Nanobot-Skill „summarize“) ist samt Node 24 im Image enthalten. Sie braucht einen eigenen Anbieter-Key als Portainer-Variable: `OPENAI_API_KEY`, `GEMINI_API_KEY` oder `ANTHROPIC_API_KEY`. Version über das Build-Argument `SUMMARIZE_VERSION`.
 
 Test im Container: `docker exec -it nanobot summarize --version`
+
+## Skills und Tools
+
+Mitgelieferte Nanobot-Skills und was sie im Image nutzen:
+
+| Skill | Braucht | Status |
+|---|---|---|
+| github | `gh` + `GH_TOKEN` | eingebaut |
+| tmux | `tmux` | eingebaut |
+| summarize | `summarize` + Anbieter-Key | eingebaut |
+| clawhub (Skill-Registry) | Node/`npx` | eingebaut |
+| weather | `curl` | eingebaut |
+| memory, skill-creator, nanobot-document | – | eingebaut |
+| image-generation | Bild-Provider in der Config | Konfiguration |
+
+Zusätzliche CLI-Werkzeuge: `ripgrep` (für das Such-Tool `rg`), `jq`, `less`, `nano`, `procps`, `unzip`.
+
+Weitere Skills aus ClawHub installieren (landen im Volume):
+`docker exec -it nanobot npx --yes clawhub@latest install <slug> --workdir /home/nanobot/.nanobot/workspace`

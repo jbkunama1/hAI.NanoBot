@@ -23,7 +23,7 @@ RUN mkdir -p /app/nanobot/web && npm run build
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates curl git bubblewrap openssh-client libmagic1 tmux && \
+    apt-get install -y --no-install-recommends ca-certificates curl git bubblewrap openssh-client libmagic1 tmux ripgrep jq less nano procps unzip && \
     rm -rf /var/lib/apt/lists/*
 
 # GitHub CLI (gh) aus dem offiziellen Repository; Auth per GH_TOKEN-Umgebungsvariable
