@@ -23,7 +23,7 @@ RUN mkdir -p /app/nanobot/web && npm run build
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates curl git bubblewrap openssh-client libmagic1 && \
+    apt-get install -y --no-install-recommends ca-certificates curl git bubblewrap openssh-client libmagic1 tmux && \
     rm -rf /var/lib/apt/lists/*
 
 # GitHub CLI (gh) aus dem offiziellen Repository; Auth per GH_TOKEN-Umgebungsvariable
@@ -62,6 +62,15 @@ RUN for channel in $(printf '%s' "$NANOBOT_CHANNELS" | tr ',' ' '); do \
     done
 
 COPY --from=src /src/deploy/render-config.json ./
+
+# Node 24 aus der WebUI-Stage + summarize-CLI (fuer den Nanobot-Skill "summarize")
+COPY --from=webui-builder /usr/local/bin/node /usr/local/bin/node
+COPY --from=webui-builder /usr/local/lib/node_modules /usr/local/lib/node_modules
+ARG SUMMARIZE_VERSION=0.31.2
+RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
+    ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx && \
+    npm install -g --omit=dev @steipete/summarize@${SUMMARIZE_VERSION} && \
+    npm cache clean --force && summarize --version
 
 RUN useradd -m -u 1000 -s /bin/bash nanobot && \
     mkdir -p /home/nanobot/.nanobot && \

@@ -33,6 +33,10 @@ services:
       HAI_MCP_TOKEN: ${HAI_MCP_TOKEN:-}
       # GitHub CLI (gh) im Container; Fine-grained PAT, leer = gh ohne Login
       GH_TOKEN: ${GH_TOKEN:-}
+      # summarize-CLI (optional): Key des gewaehlten Anbieters, Modell z. B. openai/gpt-5-mini
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # Beliebige Nanobot-Einstellung (JSON-Objekt, wird zuletzt eingemergt)
       NANOBOT_CONFIG_JSON: ${NANOBOT_CONFIG_JSON:-}
       # true = config.json wird bei jedem Start neu aus ENV erzeugt

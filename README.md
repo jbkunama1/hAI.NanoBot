@@ -232,6 +232,12 @@ MIT, siehe [LICENSE](LICENSE). Nanobot selbst steht unter der Lizenz des Upstrea
 
 ## GitHub CLI (gh)
 
-`gh` ist im Image vorinstalliert. Zum Anmelden in Portainer die Umgebungsvariable `GH_TOKEN` (Fine-grained PAT) setzen – kein `gh auth login` nötig. `git clone/push` über HTTPS nutzt das Token automatisch (Credential-Helper ist systemweit eingerichtet).
+`gh` und `tmux` sind im Image vorinstalliert. Zum Anmelden in Portainer die Umgebungsvariable `GH_TOKEN` (Fine-grained PAT) setzen – kein `gh auth login` nötig. `git clone/push` über HTTPS nutzt das Token automatisch (Credential-Helper ist systemweit eingerichtet).
 
 Test im Container: `docker exec -it nanobot gh auth status`
+
+## summarize
+
+Die `summarize`-CLI (für den Nanobot-Skill „summarize“) ist samt Node 24 im Image enthalten. Sie braucht einen eigenen Anbieter-Key als Portainer-Variable: `OPENAI_API_KEY`, `GEMINI_API_KEY` oder `ANTHROPIC_API_KEY`. Version über das Build-Argument `SUMMARIZE_VERSION`.
+
+Test im Container: `docker exec -it nanobot summarize --version`
