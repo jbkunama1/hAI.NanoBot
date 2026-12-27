@@ -28,7 +28,7 @@
 - 🎛️ **`NANOBOT_CONFIG_JSON`** für jede Einstellung, die keine eigene Variable hat
 - 🌐 **Netz** `highfishNetwork`, persistentes Volume `nanobot-data`
 - 🐳 **GHCR-Image** per GitHub Actions, wöchentlicher Rebuild gegen Upstream
-- 🪟 WebUI optional (`NANOBOT_WEBUI=true`), standardmäßig aus
+- 🪟 WebUI optional (`NANOBOT_WEBUI=true`), standardmäßig aus, Erreichbarkeit per `WEBUI_BIND`
 
 ---
 
@@ -80,7 +80,7 @@ NANOBOT_CONFIG_JSON={"tools":{"web":{"enable":true}}}
 
 Mit `NANOBOT_CONFIG_RESET=true` (Standard) entsteht die Datei bei jedem Start neu, die `.env` ist die einzige Quelle. Änderungen in der WebUI oder durch Nanobot selbst (z. B. OAuth-Anmeldungen) bleiben dann nicht erhalten. Mit `false` bleibt die vorhandene Datei bestehen, und die Variablen überschreiben nur ihre eigenen Werte.
 
-Platzhalter wie `${MEIN_KEY}` in `NANOBOT_CONFIG_JSON` oder in MCP-Headern funktionieren nur, wenn die Variable im `environment`-Block der `docker-compose.yml` steht. `HAI_MCP_TOKEN` ist dort bereits eingetragen.
+Platzhalter wie `{{MEIN_KEY}}` in `NANOBOT_CONFIG_JSON` oder in MCP-Headern funktionieren nur, wenn die Variable im `environment`-Block der `docker-compose.yml` steht. `HAI_MCP_TOKEN` ist dort bereits eingetragen. Nimm die Schreibweise `{{VAR}}` statt `${VAR}`, weil Portainer und Compose `${VAR}` schon vorab ersetzen (oft durch einen leeren Wert).
 
 ---
 
@@ -121,6 +121,20 @@ nb agent -m "Hallo!"
 
 ---
 
+## 🪟 WebUI (optional)
+
+Die WebUI ist standardmäßig aus. Zum Aktivieren in Portainer setzen:
+
+```text
+NANOBOT_WEBUI=true
+NANOBOT_WEB_TOKEN=<langes Passwort>   # z. B. openssl rand -hex 32
+WEBUI_BIND=0.0.0.0                    # nur für Zugriff im LAN
+```
+
+Danach erreichst du sie unter `http://<Server-IP>:8765` und meldest dich mit dem Token an. Mit dem Standardwert `WEBUI_BIND=127.0.0.1` ist sie nur auf dem Server selbst erreichbar. Für Fernzugriff nimm dann einen SSH-Tunnel: `ssh -L 8765:localhost:8765 user@server`.
+
+---
+
 ## ⚙️ Environment-Variablen
 
 ### Pflicht
@@ -143,9 +157,10 @@ nb agent -m "Hallo!"
 | `TELEGRAM_ALLOWED_USERS` | leer | Erlaubte IDs, kommagetrennt |
 | `NANOBOT_WEBUI` | `false` | WebUI aktivieren |
 | `NANOBOT_WEB_TOKEN` | leer | Passwort der WebUI (Pflicht bei `NANOBOT_WEBUI=true`) |
-| `WEBUI_PORT` | `8765` | Lokaler Host-Port der WebUI |
+| `WEBUI_BIND` | `127.0.0.1` | Bind-Adresse der WebUI auf dem Host: `127.0.0.1` nur lokal, `0.0.0.0` im ganzen LAN |
+| `WEBUI_PORT` | `8765` | Host-Port der WebUI |
 | `MCP_SERVERS_JSON` | `[]` | MCP-Server als Array oder Objekt |
-| `HAI_MCP_TOKEN` | leer | Token für `${HAI_MCP_TOKEN}` in Headern |
+| `HAI_MCP_TOKEN` | leer | Token für `{{HAI_MCP_TOKEN}}` in Headern |
 | `NANOBOT_CONFIG_JSON` | leer | Beliebige Einstellung als JSON-Objekt |
 | `NANOBOT_CONFIG_RESET` | `true` | `config.json` bei jedem Start neu erzeugen |
 | `TZ` | `Europe/Berlin` | Zeitzone |
@@ -158,10 +173,10 @@ Echte URLs und Tokens gehören **nur** in die Portainer-Environment, nie ins Rep
 
 ```text
 # Array-Format wie bei OpenClaw
-MCP_SERVERS_JSON=[{"name":"hai","transport":"http","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer ${HAI_MCP_TOKEN}"}}]
+MCP_SERVERS_JSON=[{"name":"hai","transport":"http","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer {{HAI_MCP_TOKEN}}"}}]
 
 # Natives Nanobot-Format
-MCP_SERVERS_JSON={"hai":{"url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer ${HAI_MCP_TOKEN}"}}}
+MCP_SERVERS_JSON={"hai":{"url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer {{HAI_MCP_TOKEN}}"}}}
 ```
 
 Im Array-Format werden `name`, `url`, `headers`, `command`, `args`, `env` und `enabled` übernommen. `transport: sse` wird als `type: sse` gesetzt. Die OpenClaw-Allowlist `MCP_TOOL_ALLOW` und die Telegram-Freigabe-Buttons gibt es in Nanobot nicht als Variablen.
@@ -174,7 +189,7 @@ Im Array-Format werden `name`, `url`, `headers`, `command`, `args`, `env` und `e
 - 👤 `TELEGRAM_ALLOWED_USERS` immer setzen.
 - 🧱 Container läuft mit `cap_drop: ALL`, `no-new-privileges` und 1 GB RAM-Limit.
 - 📁 `NANOBOT_RESTRICT_WORKSPACE=true` begrenzt Dateizugriffe des Agenten.
-- 🌐 Die WebUI ist nur an `127.0.0.1` gebunden. Für Fernzugriff nimm einen SSH-Tunnel.
+- 🌐 Die WebUI ist standardmäßig nur an `127.0.0.1` gebunden. Mit `WEBUI_BIND=0.0.0.0` ist sie im ganzen LAN erreichbar. Sie ist ein voller Admin-Zugang: nur mit starkem `NANOBOT_WEB_TOKEN` und nie ins Internet weiterleiten.
 - ⚠️ Stdio-MCP-Server laufen außerhalb dieser Beschränkung. Nutze nur vertrauenswürdige.
 
 ---
@@ -193,8 +208,10 @@ docker exec -it -u nanobot nanobot nanobot status
 | „No API key configured“ | `LLM_API_KEY` und `NANOBOT_PROVIDER` prüfen |
 | Telegram antwortet nicht | Token, `TELEGRAM_ALLOWED_USERS`, dann `nb channels status` |
 | Telegram-Konflikt (409) | Es pollt nur eine Instanz pro Bot-Token |
-| WebUI startet nicht | `NANOBOT_WEB_TOKEN` setzen, Logs lesen |
+| WebUI startet nicht | `NANOBOT_WEBUI=true` und `NANOBOT_WEB_TOKEN` setzen, Logs lesen |
+| WebUI im LAN nicht erreichbar | `WEBUI_BIND=0.0.0.0` setzen und Stack neu deployen, sonst nur SSH-Tunnel |
 | MCP-Server fehlt | Logs nach `hai-config:` durchsuchen, JSON prüfen |
+| MCP: „Illegal header value b'Bearer '“ | `{{HAI_MCP_TOKEN}}` statt `${HAI_MCP_TOKEN}` verwenden und `HAI_MCP_TOKEN` setzen |
 | Permission denied im Volume | CLI immer mit `-u nanobot` aufrufen |
 
 ---
