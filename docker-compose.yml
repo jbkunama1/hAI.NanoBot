@@ -7,8 +7,9 @@ services:
     networks:
       - highfishNetwork
     ports:
-      # WebUI nur lokal; per SSH-Tunnel erreichbar. Nur aktiv bei NANOBOT_WEBUI=true
-      - "127.0.0.1:${WEBUI_PORT:-8765}:8765"
+      # WebUI: Bind-Adresse per WEBUI_BIND (127.0.0.1 = nur lokal, 0.0.0.0 = LAN).
+      # Nur aktiv bei NANOBOT_WEBUI=true und gesetztem NANOBOT_WEB_TOKEN.
+      - "${WEBUI_BIND:-127.0.0.1}:${WEBUI_PORT:-8765}:8765"
     volumes:
       - nanobot-data:/home/nanobot/.nanobot
     environment:
