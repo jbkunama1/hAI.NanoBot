@@ -229,3 +229,9 @@ MIT, siehe [LICENSE](LICENSE). Nanobot selbst steht unter der Lizenz des Upstrea
 ---
 
 *Built with ❤️ in Karlsruhe*
+
+## GitHub CLI (gh)
+
+`gh` ist im Image vorinstalliert. Zum Anmelden in Portainer die Umgebungsvariable `GH_TOKEN` (Fine-grained PAT) setzen – kein `gh auth login` nötig. `git clone/push` über HTTPS nutzt das Token automatisch (Credential-Helper ist systemweit eingerichtet).
+
+Test im Container: `docker exec -it nanobot gh auth status`

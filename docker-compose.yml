@@ -31,6 +31,8 @@ services:
       # MCP
       MCP_SERVERS_JSON: ${MCP_SERVERS_JSON:-[]}
       HAI_MCP_TOKEN: ${HAI_MCP_TOKEN:-}
+      # GitHub CLI (gh) im Container; Fine-grained PAT, leer = gh ohne Login
+      GH_TOKEN: ${GH_TOKEN:-}
       # Beliebige Nanobot-Einstellung (JSON-Objekt, wird zuletzt eingemergt)
       NANOBOT_CONFIG_JSON: ${NANOBOT_CONFIG_JSON:-}
       # true = config.json wird bei jedem Start neu aus ENV erzeugt
