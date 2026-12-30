@@ -78,7 +78,7 @@ Beim Start schreibt `hai-config.py` die `config.json` in dieser Reihenfolge:
 NANOBOT_CONFIG_JSON={"tools":{"web":{"enable":true}}}
 ```
 
-Mit `NANOBOT_CONFIG_RESET=true` (Standard) entsteht die Datei bei jedem Start neu, die `.env` ist die einzige Quelle. Änderungen in der WebUI oder durch Nanobot selbst (z. B. OAuth-Anmeldungen) bleiben dann nicht erhalten. Mit `false` bleibt die vorhandene Datei bestehen, und die Variablen überschreiben nur ihre eigenen Werte.
+Mit `NANOBOT_CONFIG_RESET=true` entsteht die Datei bei jedem Start neu, die `.env` ist die einzige Quelle. Änderungen in der WebUI oder durch Nanobot selbst (z. B. OAuth-Anmeldungen) bleiben dann nicht erhalten. Mit `false` (Standard) bleibt die vorhandene Datei bestehen, und die Variablen überschreiben nur ihre eigenen Werte.
 
 Platzhalter wie `{{MEIN_KEY}}` in `NANOBOT_CONFIG_JSON` oder in MCP-Headern funktionieren nur, wenn die Variable im `environment`-Block der `docker-compose.yml` steht. `HAI_MCP_TOKEN` ist dort bereits eingetragen. Nimm die Schreibweise `{{VAR}}` statt `${VAR}`, weil Portainer und Compose `${VAR}` schon vorab ersetzen (oft durch einen leeren Wert).
 
@@ -162,7 +162,7 @@ Danach erreichst du sie unter `http://<Server-IP>:8765` und meldest dich mit dem
 | `MCP_SERVERS_JSON` | `[]` | MCP-Server als Array oder Objekt |
 | `HAI_MCP_TOKEN` | leer | Token für `{{HAI_MCP_TOKEN}}` in Headern |
 | `NANOBOT_CONFIG_JSON` | leer | Beliebige Einstellung als JSON-Objekt |
-| `NANOBOT_CONFIG_RESET` | `true` | `config.json` bei jedem Start neu erzeugen |
+| `NANOBOT_CONFIG_RESET` | `false` | `config.json` bei jedem Start neu erzeugen |
 | `TZ` | `Europe/Berlin` | Zeitzone |
 
 ---

@@ -39,8 +39,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # Beliebige Nanobot-Einstellung (JSON-Objekt, wird zuletzt eingemergt)
       NANOBOT_CONFIG_JSON: ${NANOBOT_CONFIG_JSON:-}
-      # true = config.json wird bei jedem Start neu aus ENV erzeugt
-      NANOBOT_CONFIG_RESET: ${NANOBOT_CONFIG_RESET:-true}
+      # false (Standard) = config.json bleibt erhalten, ENV ueberschreibt nur eigene Werte; true = bei jedem Start neu aus ENV
+      NANOBOT_CONFIG_RESET: ${NANOBOT_CONFIG_RESET:-false}
       TZ: ${TZ:-Europe/Berlin}
     cap_drop:
       - ALL
